@@ -12,6 +12,13 @@ const cli = path.join(root, "node_modules", "@playwright", "cli", "playwright-cl
 const session = `cooldown-check-${Date.now()}`;
 const server = createServer(async (request, response) => {
   try {
+    // Domain tests need an independent site, without the web app's scripts or storage.
+    const host = request.headers.host?.split(":")[0];
+    if (host === "cooldown.test" || host === "sub.cooldown.test") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end("<!doctype html><title>Test</title><h1>Sitio de prueba</h1>");
+      return;
+    }
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     const relative = pathname.replace(/^\/+/, "");
     if (relative.split(/[\\/]/).includes("..")) { response.writeHead(400); response.end(); return; }

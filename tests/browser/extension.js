@@ -91,9 +91,12 @@ async (page, config) => {
   const quick=await page.evaluate(I=>chrome.storage.local.get(I).then(v=>v[I]),I);
   check(quick.length===1&&quick[0].id==='parent'&&quick[0].mode==='always','Bloqueo rápido duplicó dominio padre');await checkpoint('bloqueo rápido reconoce dominio padre desde subdominio');
   const opened=context.waitForEvent('page');await page.getByRole('link',{name:'Abrir una vez',exact:true}).click();
-  const allowed=await opened;await allowed.waitForURL(parentUrl);
+  const allowed=await opened;
+  await allowed.getByRole('heading',{name:'Sitio de prueba',exact:true}).waitFor();
+  check(allowed.url()===parentUrl,'Abrir una vez llegó a '+allowed.url());
   await allowed.evaluate(()=>history.pushState({},'','/via-history#one'));
   await allowed.waitForURL(parentUrl+'via-history#one');
+  await allowed.getByRole('heading',{name:'Sitio de prueba',exact:true}).waitFor();
   check(!allowed.url().includes('/blocked.html'),'Excepción de apertura perdió el permiso');await allowed.close();await checkpoint('abrir una vez conserva excepción en History API');
   await command({kind:'import',hasItems:true,items:[site('spa','Ruta exacta',{scope:'exact',mode:'always',url:config.baseUrl+'/blocked?q=1#one'})],settings:{}});
   async function checkInternal(action){
