@@ -302,8 +302,8 @@ export default function CooldownApp() {
   };
 
   const handleSaveItem = async (payload) => {
-    if (editing) payload = mergeSiteEdit(itemsRef.current, editing, payload);
-    const existing = items.find((item) => item.id === payload.id) || editing;
+    if (editing) payload = mergeSiteEdit(itemsRef.current, editing.original, payload);
+    const existing = itemsRef.current.find((item) => item.id === payload.id);
     const isEditing = Boolean(existing);
 
     if (existing && existing.mode !== SITE_MODES.ALWAYS && payload.mode !== SITE_MODES.ALWAYS && existing.endAt > Date.now() && payload.durationMs !== existing.durationMs) {
@@ -368,7 +368,7 @@ export default function CooldownApp() {
       return;
     }
 
-    setEditing(durationDecision.payload);
+    setEditing({ original: durationDecision.existing, draft: durationDecision.payload });
     setShowForm(true);
     setDurationDecision(null);
   };
@@ -705,7 +705,7 @@ export default function CooldownApp() {
                   }
                   onMakePermanent={() => handleCooldownAction(setPermanentBlock, item.id, t("permanentActivated"))}
                   onEdit={() => {
-                    setEditing(item);
+                    setEditing({ original: item, draft: item });
                     setShowForm(true);
                   }}
                   onDelete={() => setDeleteTarget(item)}
@@ -772,7 +772,7 @@ export default function CooldownApp() {
 
       {showForm ? (
         <AddEditModal
-          initial={editing}
+          initial={editing?.draft}
           defaultDurationMs={settings.defaultDurationMs}
           onClose={closeForm}
           onSave={handleSaveItem}

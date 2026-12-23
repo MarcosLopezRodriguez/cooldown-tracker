@@ -29,9 +29,17 @@ async (page, config) => {
     };
     const stored = () => view.evaluate(() => JSON.parse(localStorage.getItem('cooldown_site_timers_v1'))[0]);
     await edit(3);
+    await view.getByRole('button', { name: 'Seguir editando', exact: true }).click();
+    const duration = view.getByRole('spinbutton', { name: 'Tiempo de cooldown' });
+    check(await duration.inputValue() === '3', 'Se perdió la duración al reabrir el formulario');
+    await view.getByRole('textbox', { name: /Nombre personalizado/ }).fill('Edición retomada');
+    await view.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await view.getByRole('heading', { name: 'Aplicar nueva duración' }).waitFor({ timeout: 5000 });
     await view.getByRole('button', { name: 'Próxima visita', exact: true }).click();
     await view.waitForFunction(() => JSON.parse(localStorage.getItem('cooldown_site_timers_v1'))[0].durationMs === 180000);
     check((await stored()).endAt === item.endAt, 'Próxima visita cambió el contador activo');
+    check((await stored()).label === 'Edición retomada', 'No se guardó la edición posterior');
+    passed.push('seguir editando conserva la duración y permite modificar otros campos');
     passed.push('próxima visita conserva el vencimiento');
     await edit(1);
     await view.getByRole('button', { name: 'Aplicar ahora', exact: true }).click();

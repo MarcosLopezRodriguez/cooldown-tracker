@@ -352,10 +352,10 @@ export function getSiteView(item, now = Date.now()) {
   const permanent = item.mode === SITE_MODES.ALWAYS;
   const remaining = permanent ? 0 : item.endAt ? Math.max(0, item.endAt - now) : 0;
   const ready = !permanent && (!item.endAt || item.endAt <= now);
-  const total = item.durationMs;
-  const elapsed =
-    !permanent && item.endAt && item.lastVisitedAt ? Math.min(total, Math.max(0, now - item.lastVisitedAt)) : 0;
-  const progress = permanent || ready ? 100 : Math.round((elapsed / total) * 100);
+  // The configured duration may already belong to the next visit.
+  const total = item.lastVisitedAt ? item.endAt - item.lastVisitedAt : 0;
+  const percent = total > 0 ? Math.round((1 - remaining / total) * 100) : 0;
+  const progress = permanent || ready ? 100 : Math.min(99, Math.max(0, percent));
 
   return {
     host,

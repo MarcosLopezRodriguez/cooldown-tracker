@@ -25,6 +25,20 @@ const site = (overrides = {}) => normalizeSite({
   id: "example", url: "https://example.com/", durationMs: 60_000, createdAt: now, ...overrides,
 }, { now });
 
+test("la barra mide el intervalo activo aunque se cambie la próxima duración", () => {
+  const active = startCooldown([site({ durationMs: 600_000 })], "example", now)[0];
+  for (const durationMs of [120_000, 1_200_000]) {
+    const edited = applyDurationEdit([active], active, { ...active, durationMs }, "next", now + 300_000);
+    const halfway = getSiteView(edited, now + 300_000);
+    assert.equal(halfway.remaining, 300_000);
+    assert.equal(halfway.progress, 50);
+    assert.equal(getSiteView(edited, active.endAt - 1).progress, 99);
+    assert.equal(getSiteView(edited, active.endAt).progress, 100);
+    const restarted = startCooldown([edited], edited.id, active.endAt)[0];
+    assert.equal(getSiteView(restarted, active.endAt + durationMs / 2).progress, 50);
+  }
+});
+
 test("las URLs válidas se normalizan y las vacías se rechazan", () => {
   assert.equal(normalizeUrl(" example.com/path "), "https://example.com/path");
   assert.equal(normalizeUrl(""), null);
