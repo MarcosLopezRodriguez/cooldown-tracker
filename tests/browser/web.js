@@ -47,7 +47,7 @@ async (page, config) => {
     check(await dialog.evaluate(el=>el.contains(document.activeElement)),'Tab salió del diálogo');
   }
   await page.getByRole('button',{name:'Cerrar configuración'}).focus();await page.keyboard.press('Shift+Tab');
-  check(await page.getByRole('button',{name:'Importar datos',exact:true}).evaluate(el=>el===document.activeElement),'Shift+Tab no vuelve al último control');passed.push('Tab y Shift+Tab en ajustes');
+  check(await page.getByRole('dialog').getByRole('link',{name:'Invítame a un café en Ko-fi',exact:true}).evaluate(el=>el===document.activeElement),'Shift+Tab no vuelve al último control');passed.push('Tab y Shift+Tab en ajustes');
   const downloadEvent=page.waitForEvent('download');
   await page.getByRole('button',{name:'Exportar datos',exact:true}).focus();await page.keyboard.press('Enter');
   const backup=config.output+'/web-backup.json';await(await downloadEvent).saveAs(backup);passed.push('exportar con teclado');

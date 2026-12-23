@@ -123,6 +123,10 @@ test("los ocho idiomas resuelven textos e interpolaciones", () => {
     assert.equal(resolveLocale(locale), locale);
     const t = createTranslator(locale);
     assert.notEqual(t("newSite"), "newSite");
+    for (const key of ["supportTitle", "supportDescription", "supportCoffee"]) {
+      assert.notEqual(t(key), key);
+      assert.ok(t(key).trim());
+    }
     assert.ok(t("notificationTitle", { name: "Ejemplo" }).includes("Ejemplo"));
   }
 });

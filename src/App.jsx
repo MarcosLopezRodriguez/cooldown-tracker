@@ -3,6 +3,7 @@ import ActionDialog from "./components/ActionDialog.jsx";
 import AddEditModal from "./components/AddEditModal.jsx";
 import EmptyState from "./components/EmptyState.jsx";
 import SettingsPanel from "./components/SettingsPanel.jsx";
+import SupportLink from "./components/SupportLink.jsx";
 import SiteCard from "./components/SiteCard.jsx";
 import ToastViewport from "./components/ToastViewport.jsx";
 import PrivacyNotice from "./components/PrivacyNotice.jsx";
@@ -774,6 +775,7 @@ export default function CooldownApp() {
         ) : (
           t("webPushNote")
         )}
+        <SupportLink />
       </footer>
 
       <ToastViewport toasts={toasts} />

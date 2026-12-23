@@ -38,6 +38,10 @@ Los datos permanecen en el navegador hasta que el usuario elimina un sitio, impo
 - `webNavigation`: detectar una navegación y aplicar las reglas configuradas.
 - Acceso a páginas `http` y `https`: comparar el dominio o URL visitada con la lista definida por el usuario y redirigir únicamente cuando existe un bloqueo coincidente.
 
+## Enlace de apoyo voluntario
+
+La extensión ofrece un enlace opcional a Ko-fi. Al pulsarlo se abre la página externa del desarrollador en una nueva pestaña, sin enviar reglas, temporizadores ni URL de los sitios gestionados. Ko-fi y su proveedor de pagos gestionan cualquier aportación conforme a sus propias políticas. La extensión no procesa pagos.
+
 ## Contacto
 
 Para consultas sobre privacidad: **marcos.lopezrod@gmail.com**.

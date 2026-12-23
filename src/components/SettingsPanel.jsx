@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import DialogShell from "./DialogShell.jsx";
+import SupportLink from "./SupportLink.jsx";
 import DurationInput from "./DurationInput.jsx";
 import { LANGUAGE_OPTIONS } from "../../extension/i18n.js";
 import { useI18n } from "../i18n/context.js";
@@ -220,6 +221,7 @@ export default function SettingsPanel({
             ) : null}
           </div>
         </section>
+        <SupportLink panel />
       </div>
     </DialogShell>
   );

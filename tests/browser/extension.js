@@ -165,12 +165,19 @@ async (page, config) => {
   await page.reload();await page.getByRole('heading',{name:'Fin uno',exact:true}).waitFor();
   const reopened=await context.newPage();await reopened.goto(config.extensionUrl);await reopened.getByRole('heading',{name:'Fin dos',exact:true}).waitFor();await reopened.close();
   check(await worker.evaluate(()=>globalThis.checkCounts.notify)===beforeNotices,'Recarga o reapertura duplicó avisos');await checkpoint('recarga y reapertura no duplican avisos');
+  const supportLink=page.getByRole('contentinfo').getByRole('link',{name:'Invítame a un café en Ko-fi',exact:true});
+  check(await supportLink.getAttribute('href')==='https://ko-fi.com/marcoslopez87','Destino incorrecto de Ko-fi');
+  check(await supportLink.getAttribute('target')==='_blank' && await supportLink.getAttribute('rel')==='noopener noreferrer','Enlace externo inseguro');
+  await checkpoint('enlace voluntario a Ko-fi desde el pie');
   // Accessible settings and import flow in extension.
   await page.getByRole('button',{name:'Abrir configuración'}).focus();await page.keyboard.press('Enter');
   await page.getByRole('switch',{name:'Notificaciones',exact:true}).waitFor();
   check(await page.getByRole('switch',{name:'Sonido',exact:true}).isDisabled(),'Sonido personalizado no disponible debe estar desactivado');
   await page.getByText(/El sonido personalizado funciona en la versión web/).waitFor();await checkpoint('sonido explica su disponibilidad real');
+  const panelSupport=page.getByRole('dialog').getByRole('link',{name:'Invítame a un café en Ko-fi',exact:true});
+  check(await panelSupport.getAttribute('href')===await supportLink.getAttribute('href'),'Destino de apoyo distinto en configuración');
+  await checkpoint('donación voluntaria desde configuración');
   await page.getByRole('button',{name:'Cerrar configuración'}).focus();await page.keyboard.press('Shift+Tab');
-  check(await page.getByRole('button',{name:'Importar datos',exact:true}).evaluate(el=>el===document.activeElement),'Trap de teclado del popup');
+  check(await page.getByRole('dialog').getByRole('link',{name:'Invítame a un café en Ko-fi',exact:true}).evaluate(el=>el===document.activeElement),'Trap de teclado del popup');
   return {passed,uploadValue:{settings:{soundOn:false,privacyAccepted:false}},contextData:{beforeNotices},notificationIds:Object.keys(notices)};
 }

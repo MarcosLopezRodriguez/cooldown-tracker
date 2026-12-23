@@ -29,6 +29,8 @@ Cooldown Tracker no envía tu historial ni tus reglas a servidores externos y no
 
 La extensión incluye interfaz localizada en español, inglés, francés, alemán, italiano, polaco, chino y ruso. Chrome selecciona automáticamente el idioma compatible más cercano y el usuario puede sustituirlo desde la configuración.
 
+Cooldown Tracker incluye un enlace voluntario a Ko-fi para apoyar el mantenimiento. Todas las funciones están disponibles gratuitamente.
+
 ## Propósito único
 
 Ayudar al usuario a controlar la frecuencia con la que visita sitios web mediante bloqueos locales permanentes o temporales definidos por el propio usuario.
