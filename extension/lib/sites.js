@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, EXPORT_SCHEMA_VERSION, MAX_IMPORT_BYTES, SITE_MODES } from "./constants.js";
 import { asTimestamp, buildFaviconUrl, hostnameFromUrl, isExtensionContext, normalizeUrl, uid } from "./utils.js";
-import { findDuplicateRules, ruleIdentity } from "./rules.js";
+import { findDuplicateRules, ruleIdentity, route, validExceptions } from "./rules.js";
 
 function normalizeDurationMs(value, fallback = DEFAULT_SETTINGS.defaultDurationMs) {
   const parsed = Number(value);
@@ -12,6 +12,7 @@ function normalizeDurationMs(value, fallback = DEFAULT_SETTINGS.defaultDurationM
 }
 
 function normalizeScope(value) {
+  if (value === "path") return value;
   if (value === "url" || value === "exact") {
     return "exact";
   }
@@ -48,6 +49,7 @@ export function normalizeSettings(input) {
         : typeof source.sound === "boolean"
           ? source.sound
           : DEFAULT_SETTINGS.soundOn,
+    focus: source.focus ?? null,
     privacyAccepted: source.privacyAccepted === true,
     language: normalizeLanguage(source.language),
   };
@@ -90,6 +92,8 @@ export function normalizeSite(input, options = {}) {
     url,
     label: sanitizeLabel(input.label, host),
     scope: normalizeScope(input.scope),
+    group: input.group?.trim() || "",
+    exceptions: normalizeScope(input.scope) === "domain" ? input.exceptions?.trim() || "" : "",
     mode,
     durationMs,
     endAt,
@@ -122,7 +126,10 @@ export function validateSiteRecords(items) {
     if (item.id) ids.add(item.id);
     if (item.durationMs !== undefined && (!Number.isSafeInteger(item.durationMs) || item.durationMs <= 0 || item.durationMs > 8_640_000_000_000_000 - Date.now())) return invalid;
     if (item.mode !== undefined && !["always", "permanent", "cooldown"].includes(item.mode)) return invalid;
-    if (item.scope !== undefined && !["domain", "exact", "url"].includes(item.scope)) return invalid;
+    if (item.scope !== undefined && !["domain", "exact", "url", "path"].includes(item.scope)) return invalid;
+    if (item.scope === "path" && route(new URL(normalizeUrl(item.url)).pathname) === "/") return invalid;
+    if (item.group !== undefined && (typeof item.group !== "string" || item.group.length > 40)) return invalid;
+    if (item.exceptions !== undefined && (!validExceptions(item.exceptions) || (item.exceptions && normalizeScope(item.scope) !== "domain"))) return invalid;
     for (const key of ["createdAt", "updatedAt", "endAt", "lastVisitedAt"]) {
       if (item[key] !== undefined && item[key] !== null && (!Number.isSafeInteger(item[key]) || item[key] < 0 || item[key] > 8_640_000_000_000_000)) return invalid;
     }
@@ -135,6 +142,10 @@ export function validSettingsRecord(input) {
   for (const key of ["notificationsOn", "notifications", "soundOn", "sound", "privacyAccepted"]) {
     if (input[key] !== undefined && typeof input[key] !== "boolean") return false;
   }
+  const focus = input.focus;
+  if (focus != null && (typeof focus.group !== "string" || !focus.group.trim() || focus.group.length > 40 ||
+      !Number.isSafeInteger(focus.start) || focus.start < 0 || !Number.isSafeInteger(focus.endAt) ||
+      ![25, 50, 90].includes((focus.endAt - focus.start) / 60000))) return false;
   if (input.defaultDurationMs !== undefined && (!Number.isSafeInteger(input.defaultDurationMs) || input.defaultDurationMs <= 0 || input.defaultDurationMs > 8_640_000_000_000_000 - Date.now())) return false;
   return input.language === undefined || ["auto", "es", "en", "fr", "de", "it", "pl", "zh", "ru"].includes(input.language);
 }
@@ -144,6 +155,7 @@ export function buildExportPayload(items, settings, exportedAt = new Date().toIS
   // Consent belongs to this installation, never to a transferable backup.
   const portableSettings = { ...normalizedSettings };
   delete portableSettings.privacyAccepted;
+  delete portableSettings.focus;
   return {
     version: EXPORT_SCHEMA_VERSION,
     items: normalizeSites(items, {
@@ -190,6 +202,7 @@ export function parseImportPayload(text, options = {}) {
     ...importedSettings,
     notificationsOn: importedSettings.notificationsOn ?? importedSettings.notifications ?? fallbackSettings.notificationsOn,
     soundOn: importedSettings.soundOn ?? importedSettings.sound ?? fallbackSettings.soundOn,
+    focus: fallbackSettings.focus,
     privacyAccepted: fallbackSettings.privacyAccepted,
   }) : null;
   const effectiveSettings = settings ?? fallbackSettings;
@@ -221,7 +234,7 @@ export function parseImportPayload(text, options = {}) {
     items,
     settings,
     settingsPatch: importedSettings ? Object.fromEntries(Object.entries(settings).filter(([key]) =>
-      key !== "privacyAccepted" && (Object.hasOwn(importedSettings, key) ||
+      key !== "focus" && key !== "privacyAccepted" && (Object.hasOwn(importedSettings, key) ||
         (key === "notificationsOn" && Object.hasOwn(importedSettings, "notifications")) ||
         (key === "soundOn" && Object.hasOwn(importedSettings, "sound"))),
     )) : null,
@@ -270,6 +283,11 @@ export function applyDurationEdit(items, original, draft, mode, now = Date.now()
 
 export function removeSite(items, id) {
   return items.filter((item) => item.id !== id);
+}
+
+export function startGroup(items, group, now = Date.now()) {
+  return items.map(item => item.group === group && group && item.mode !== SITE_MODES.ALWAYS && !(item.endAt > now)
+    ? startCooldown([item], item.id, now)[0] : item);
 }
 
 export function startCooldown(items, id, now = Date.now()) {
@@ -394,7 +412,7 @@ export function getVisibleSites(items, options = {}) {
 
   if (query) {
     visibleItems = visibleItems.filter((item) => {
-      const label = (item.label || "").toLowerCase();
+      const label = [item.label, item.group].join(" ").toLowerCase();
       return label.includes(query) || item.url.toLowerCase().includes(query);
     });
   }

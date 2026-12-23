@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { route, validExceptions } from "../../extension/lib/rules.js";
 import DialogShell from "./DialogShell.jsx";
 import DurationInput from "./DurationInput.jsx";
 import FaviconBadge from "./FaviconBadge.jsx";
@@ -6,7 +7,7 @@ import { SITE_MODES } from "../lib/constants.js";
 import { buildFaviconUrl, clampMinutes, hostnameFromUrl, isExtensionContext, normalizeUrl } from "../lib/utils.js";
 import { useI18n } from "../i18n/context.js";
 
-export default function AddEditModal({ initial, defaultDurationMs, onClose, onSave }) {
+export default function AddEditModal({ groups, initial, defaultDurationMs, onClose, onSave }) {
   const { t } = useI18n();
   const inputRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -20,6 +21,8 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
 
     return initial.label !== hostnameFromUrl(initial.url);
   });
+  const [group, setGroup] = useState(initial?.group || "");
+  const [exceptions, setExceptions] = useState(initial?.exceptions || "");
   const [scope, setScope] = useState(initial?.scope || "domain");
   const [mode, setMode] = useState(initial?.mode || (extensionMode ? SITE_MODES.ALWAYS : SITE_MODES.COOLDOWN));
   const [minutes, setMinutes] = useState(
@@ -46,6 +49,11 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
       return;
     }
 
+    if ((scope === "path" && route(new URL(safeUrl).pathname) === "/") ||
+        (scope === "domain" && !validExceptions(exceptions))) {
+      setFormError(t("invalidRoute"));
+      return;
+    }
     setIsSubmitting(true);
     setFormError("");
 
@@ -59,6 +67,8 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
         url: safeUrl,
         label: (label || hostName).trim(),
         scope,
+        group: group.trim(),
+        exceptions: scope === "domain" ? exceptions.trim() : "",
         mode,
         durationMs,
         endAt: mode === SITE_MODES.ALWAYS ? null : (initial?.endAt ?? null),
@@ -81,7 +91,7 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
       descriptionId="site-modal-description"
       onClose={onClose}
       initialFocusRef={inputRef}
-      panelClassName="overflow-hidden"
+      panelClassName="flex max-h-[94vh] flex-col overflow-hidden"
     >
       <div className="border-b border-slate-100 px-6 py-5">
         <div className="flex items-start justify-between gap-4">
@@ -105,7 +115,7 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
         </div>
       </div>
 
-      <div className="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-6">
+      <div className="min-h-0 max-h-[70vh] space-y-6 overflow-y-auto px-6 py-6">
         <div className="flex justify-center">
           <div className="relative">
             <FaviconBadge
@@ -174,6 +184,10 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
         </div>
 
         <div className="space-y-3 pt-2">
+          <label htmlFor="site-group" className="block text-sm font-medium text-slate-700">{t("group")}</label>
+          <input id="site-group" value={group} list="known-groups" maxLength={40} placeholder={t("groupHint")}
+            onChange={event => setGroup(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <datalist id="known-groups">{groups.map(name => <option key={name} value={name} />)}</datalist>
           <span className="block text-sm font-medium text-slate-700">{t("mode")}</span>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ScopeButton
@@ -225,7 +239,17 @@ export default function AddEditModal({ initial, defaultDurationMs, onClose, onSa
               }
               onClick={() => setScope("exact")}
             />
+            <ScopeButton selected={scope === "path"} title={t("routeScope")}
+              description={t("routeHint")} onClick={() => setScope("path")} />
           </div>
+          {scope === "domain" && (
+            <label className="block text-sm font-medium text-slate-700">
+              {t("exceptions")}
+              <textarea rows={2} maxLength={2048} value={exceptions} placeholder="/work"
+                onChange={event => setExceptions(event.target.value)}
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
+            </label>
+          )}
         </div>
 
         {formError ? <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p> : null}
@@ -266,6 +290,7 @@ function ScopeButton({ selected, title, description, onClick }) {
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={selected}
       className={`rounded-lg border-2 p-4 text-left transition ${
         selected ? "border-slate-950 bg-slate-50" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
       }`}

@@ -1,13 +1,13 @@
 import { normalizeSettings, normalizeSites, validateSiteRecords, validSettingsRecord } from "./sites.js";
 import { findDuplicateRules, ruleIdentity } from "./rules.js";
 
-const ITEM_FIELDS = ["url", "label", "scope", "mode", "durationMs", "endAt", "lastVisitedAt", "createdAt"];
+const ITEM_FIELDS = ["url", "label", "scope", "group", "exceptions", "mode", "durationMs", "endAt", "lastVisitedAt", "createdAt"];
 
 export function mergeSiteEdit(items, original, draft) {
   if (!original) return draft;
   const current = items.find(item => item.id === original.id);
   if (!current) throw new Error("staleSite");
-  const fields = ["url", "label", "scope", "mode", "durationMs"];
+  const fields = ["url", "label", "scope", "group", "exceptions", "mode", "durationMs"];
   return { ...current, ...Object.fromEntries(fields.filter(key => draft[key] !== original[key]).map(key => [key, draft[key]])) };
 }
 
@@ -21,7 +21,7 @@ export function makeStatePatch(before, after, changed = { items: true, settings:
       if (Object.keys(fields).length) command.upserts.push({ id: item.id, create: !previous, fields });
     }
   }
-  if (changed.settings) command.settings = Object.fromEntries(Object.entries(after.settings).filter(([key, value]) => before.settings[key] !== value));
+  if (changed.settings) command.settings = Object.fromEntries(Object.entries(after.settings).filter(([key, value]) => JSON.stringify(before.settings[key]) !== JSON.stringify(value)));
   return command;
 }
 
@@ -32,6 +32,8 @@ export function applyStateCommand(state, command, now = Date.now()) {
     if (command.hasItems) items = command.items;
     const portable = { ...command.settings };
     delete portable.privacyAccepted;
+    delete portable.focus;
+    if (command.hasItems) settings.focus = null;
     settings = { ...settings, ...portable };
   } else if (command.kind === "patch") {
     const deletes = new Set(command.deletes ?? []);
@@ -47,6 +49,7 @@ export function applyStateCommand(state, command, now = Date.now()) {
     }
     settings = { ...settings, ...command.settings };
   } else throw new Error("invalidOperation");
+  if (!settings.privacyAccepted || !items.some(item => item.group === settings.focus?.group)) settings.focus = null;
   const invalid = validateSiteRecords(items);
   if (invalid || !validSettingsRecord(settings)) throw new Error(invalid?.key ?? "invalidImportSettings");
   if (command.kind === "import" && command.hasItems && findDuplicateRules(items)) throw new Error("duplicateSite");

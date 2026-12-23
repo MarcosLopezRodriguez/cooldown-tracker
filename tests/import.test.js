@@ -23,10 +23,10 @@ test("los identificadores repetidos se rechazan con la fila en los ocho idiomas"
   const result = parse([{ url: site.url }, { url: "other.test" }]);
   assert.equal(new Set(result.items.map(item => item.id)).size, 2);
 });
-test("las versiones 1 a 3 y el formato antiguo se aceptan; versiones incorrectas se rechazan", () => {
-  for (const version of [1, 2, 3]) assert.equal(parse({ version, items: [site] }).version, version);
+test("las versiones 1 a 4 y el formato antiguo se aceptan; versiones incorrectas se rechazan", () => {
+  for (const version of [1, 2, 3, 4]) assert.equal(parse({ version, items: [site] }).version, version);
   for (const version of [null, 0, -1, 1.5, "3"]) assert.throws(() => parse({ version, items: [] }), /invalidImportFormat/);
-  assert.throws(() => parse({ version: 4, items: [] }), /newerImportVersion/);
+  assert.throws(() => parse({ version: 5, items: [] }), /newerImportVersion/);
   assert.equal(parse([site]).items.length, 1);
   assert.throws(() => parse({}), /noImportData/);
 });

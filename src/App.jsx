@@ -19,6 +19,7 @@ import {
   resetCooldown,
   setPermanentBlock,
   startCooldown,
+  startGroup,
   upsertSite,
 } from "./lib/sites.js";
 import {
@@ -36,7 +37,7 @@ import { useToasts } from "./hooks/useToasts.js";
 import { createTranslator, resolveLocale } from "../extension/i18n.js";
 import { I18nProvider } from "./i18n/I18nContext.jsx";
 import { useI18n } from "./i18n/context.js";
-import { findMatchingRule } from "../extension/lib/rules.js";
+import { effectiveRules, findMatchingRule } from "../extension/lib/rules.js";
 import { mergeSiteEdit } from "../extension/lib/operations.js";
 import { createWebCompletionLedger } from "./lib/web-completions.js";
 
@@ -57,6 +58,7 @@ export default function CooldownApp() {
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState("");
   const [syncTick, setSyncTick] = useState(0);
+  const [selectedGroup, setSelectedGroup] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -250,14 +252,18 @@ export default function CooldownApp() {
       });
   }, [items, push, settings, storageReady, t]);
 
+  const displayItems = useMemo(() => extensionMode ? effectiveRules(items, settings, now) : items, [extensionMode, items, settings, now]);
+  const groups = [...new Set(items.map(item => item.group).filter(Boolean))].sort();
+  const group = groups.includes(selectedGroup) ? selectedGroup : groups[0];
+  const focus = settings.focus?.endAt > now ? settings.focus : null;
   const visibleItems = useMemo(
     () =>
-      getVisibleSites(items, {
+      getVisibleSites(displayItems, {
         filter,
         query,
         now,
       }),
-    [items, filter, query, now],
+    [displayItems, filter, query, now],
   );
 
   const activeTabSite = useMemo(() => {
@@ -269,8 +275,8 @@ export default function CooldownApp() {
   }, [activeTab, items]);
 
   const summary = useMemo(() => {
-    const blockedItems = items.filter((item) => item.mode === SITE_MODES.ALWAYS || (item.endAt && item.endAt > now));
-    const timedItems = items.filter((item) => item.mode !== SITE_MODES.ALWAYS && item.endAt && item.endAt > now);
+    const blockedItems = displayItems.filter((item) => item.mode === SITE_MODES.ALWAYS || (item.endAt && item.endAt > now));
+    const timedItems = displayItems.filter((item) => item.mode !== SITE_MODES.ALWAYS && item.endAt && item.endAt > now);
     const readyCount = items.length - blockedItems.length;
     const nextReady = timedItems.reduce((closest, item) => {
       if (!closest || item.endAt < closest.endAt) {
@@ -287,7 +293,7 @@ export default function CooldownApp() {
       nextReady,
       nextReadyRemaining: nextReady ? Math.max(0, nextReady.endAt - now) : 0,
     };
-  }, [items, now]);
+  }, [displayItems, items, now]);
 
   const closeForm = () => {
     setShowForm(false);
@@ -396,7 +402,7 @@ export default function CooldownApp() {
     handleCooldownAction(startCooldown, item.id);
   };
 
-  const handleBlockActiveTab = () => {
+  const handleBlockActiveTab = (minutes) => {
     if (!activeTab?.url) {
       push(t("noTabError"), "error");
       return;
@@ -405,26 +411,31 @@ export default function CooldownApp() {
     const stamp = Date.now();
     const host = hostnameFromUrl(activeTab.url);
     setNow(stamp);
-    setItems((currentItems) => {
-      const existing = findMatchingRule(currentItems, activeTab.url, { activeOnly: true }) ?? findMatchingRule(currentItems, activeTab.url);
+    const existing = findMatchingRule(items, activeTab.url, { activeOnly: true }) ?? findMatchingRule(items, activeTab.url);
 
-      return upsertSite(
-        currentItems,
+    try {
+      const updated = upsertSite(
+        items,
         {
+          ...existing,
           id: existing?.id,
           url: existing?.url || activeTab.url,
           label: existing?.label || host,
-          scope: existing?.scope || "domain",
-          mode: SITE_MODES.ALWAYS,
-          durationMs: existing?.durationMs || settingsRef.current.defaultDurationMs,
-          endAt: null,
-          lastVisitedAt: null,
+          scope: existing?.scope || (items.some(item => item.scope === "domain" && hostnameFromUrl(item.url) === host) ? "exact" : "domain"),
+          mode: minutes ? SITE_MODES.COOLDOWN : SITE_MODES.ALWAYS,
+          durationMs: existing?.durationMs || (minutes ? minutes * 60000 : settingsRef.current.defaultDurationMs),
+          endAt: minutes ? stamp + minutes * 60000 : null,
+          lastVisitedAt: minutes ? stamp : null,
           createdAt: existing?.createdAt || stamp,
         },
         stamp,
       );
-    });
-    push(t("permanentlyBlockedToast", { name: host }), "success");
+      setItems(updated);
+    } catch {
+      push(t("duplicateSite"), "error");
+      return;
+    }
+    push(minutes ? t("blockActivated") : t("permanentlyBlockedToast", { name: host }), "success");
   };
 
   const handleExport = () => {
@@ -646,6 +657,45 @@ export default function CooldownApp() {
           <ActiveTabQuickBlock activeTab={activeTab} existingSite={activeTabSite} onBlock={handleBlockActiveTab} />
         ) : null}
 
+        {extensionMode && settings.privacyAccepted && group && (
+          <section aria-label={t("focusMode")} className="mb-3 rounded-lg bg-slate-950 p-3 text-white">
+            {focus ? (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-teal-200">{t("focusMode")} · {focus.group}</p>
+                  <p className="font-mono text-xl tabular-nums">{formatClock(focus.endAt - now)}</p>
+                </div>
+                <button className="rounded-md border border-slate-500 px-3 py-2 text-xs"
+                  onClick={() => setSettings(current => ({ ...current, focus: null }))}>{t("endFocus")}</button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="focus-group" className="text-sm font-semibold">{t("focusMode")}</label>
+                  <select id="focus-group" value={group} onChange={event => setSelectedGroup(event.target.value)}
+                    className="max-w-[52%] rounded-md bg-slate-800 px-2 py-1 text-sm">
+                    {groups.map(name => <option key={name} value={name}>{name} ({items.filter(item => item.group === name).length})</option>)}
+                  </select>
+                </div>
+                <button className="mt-2 w-full rounded-md border border-slate-500 py-2 text-xs font-medium disabled:opacity-50"
+                  disabled={!items.some(item => item.group === group && item.mode !== SITE_MODES.ALWAYS && !(item.endAt > now))}
+                  onClick={() => handleCooldownAction(startGroup, group, t("blockActivated"))}>{t("groupTimers")}</button>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {[25, 50, 90].map(minutes => (
+                    <button key={minutes} aria-label={t("startFocus", { minutes })}
+                      className="rounded-md bg-teal-200 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-100"
+                      onClick={() => {
+                        const start = Date.now();
+                        setNow(start);
+                        setSettings(current => ({ ...current, focus: { group, start, endAt: start + minutes * 60000 } }));
+                      }}>{minutes} min</button>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
         {extensionMode ? (
           <ExtensionSummary summary={summary} />
         ) : (
@@ -705,7 +755,8 @@ export default function CooldownApp() {
                   }
                   onMakePermanent={() => handleCooldownAction(setPermanentBlock, item.id, t("permanentActivated"))}
                   onEdit={() => {
-                    setEditing({ original: item, draft: item });
+                    const original = items.find(saved => saved.id === item.id);
+                    setEditing({ original, draft: original });
                     setShowForm(true);
                   }}
                   onDelete={() => setDeleteTarget(item)}
@@ -772,6 +823,7 @@ export default function CooldownApp() {
 
       {showForm ? (
         <AddEditModal
+          groups={groups}
           initial={editing?.draft}
           defaultDurationMs={settings.defaultDurationMs}
           onClose={closeForm}
@@ -851,7 +903,7 @@ function ActiveTabQuickBlock({ activeTab, existingSite, onBlock }) {
 
         <button
           type="button"
-          onClick={onBlock}
+          onClick={() => onBlock(0)}
           disabled={!activeTab?.url || alreadyPermanent}
           className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
             !activeTab?.url || alreadyPermanent
@@ -863,6 +915,16 @@ function ActiveTabQuickBlock({ activeTab, existingSite, onBlock }) {
           {alreadyPermanent ? t("alreadyBlocked") : t("blockTab")}
         </button>
       </div>
+      {activeTab?.url && !alreadyPermanent && (
+        <div className="grid grid-cols-4 gap-1 px-3 pb-3">
+          {[5, 15, 30, 60].map(minutes => (
+            <button key={minutes} onClick={() => onBlock(minutes)} aria-label={t("quickMinutes", { minutes })}
+              className="rounded-md bg-slate-100 py-2 text-xs font-semibold tabular-nums text-slate-800 hover:bg-slate-200">
+              {minutes} min
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

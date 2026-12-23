@@ -40,9 +40,11 @@ export default function SiteCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
+                {item.group && <p className="truncate text-xs font-semibold text-teal-700">{item.group}</p>}
                 <h3 className="truncate text-base font-semibold text-slate-950">{item.label || view.host}</h3>
                 <p className="mt-1 truncate text-sm text-slate-500">
-                  {item.scope === "domain" ? view.host : item.url}
+                  {item.scope === "domain" ? view.host : item.scope === "path" ? view.host + new URL(item.url).pathname : item.url}
+                  {item.exceptions && " · " + t("exceptionCount", { count: item.exceptions.split("\n").filter(line => line.trim()).length })}
                 </p>
               </div>
               <div className="shrink-0 text-right">
@@ -73,6 +75,7 @@ export default function SiteCard({
         </div>
 
         <div className="site-actions mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          {item.focused ? <span className="text-sm font-semibold text-teal-700">{t("focusMode")}</span> : <>
           <a
             href={item.url}
             target="_blank"
@@ -135,6 +138,7 @@ export default function SiteCard({
             </button>
           ) : null}
 
+          </>}
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"

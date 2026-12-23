@@ -2,7 +2,7 @@ import { resolveLocale, translate } from "./i18n.js";
 import { LS_KEY, LS_SETTINGS_KEY } from "./lib/constants.js";
 import { normalizeSettings, normalizeSites, validateSiteRecords, validSettingsRecord } from "./lib/sites.js";
 import { applyStateCommand } from "./lib/operations.js";
-import { findMatchingRule, isActiveRule, matchesRule } from "./lib/rules.js";
+import { effectiveRules, findMatchingRule, isActiveRule, matchesRule } from "./lib/rules.js";
 
 export const META_KEY = "cooldown_coordinator_v1";
 const ALARM_PREFIX = "cooldown:";
@@ -42,12 +42,16 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
   async function finishDue(state) {
     if (!state.settings.privacyAccepted) return;
     let changed = false;
+    if (state.settings.focus?.endAt <= now()) {
+      state.settings.focus = null;
+      changed = true;
+    }
     state.items = state.items.map(item => {
       if (item.mode === "always" || !Number.isFinite(item.endAt) || item.endAt > now()) return item;
       const key = completionKey(item);
       if (!state.meta.completed.includes(key)) {
         state.meta.completed.push(key);
-        if (state.settings.notificationsOn) state.meta.pending[key] = item;
+        if (state.settings.notificationsOn && !(state.settings.focus && state.settings.focus.group === item.group)) state.meta.pending[key] = item;
       }
       changed = true;
       return { ...item, endAt: null, updatedAt: now() };
@@ -71,13 +75,33 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
       delete state.meta.pending[key];
       await write(state);
     }
+    return changed;
   }
   async function syncAlarms(state) {
     const wanted = new Map(state.settings.privacyAccepted ? state.items.filter(item => item.mode !== "always" && item.endAt > now()).map(item => [alarmName(item), item.endAt]) : []);
+    if (state.settings.privacyAccepted && state.settings.focus?.endAt > now()) {
+      wanted.set("cooldown:focus", state.settings.focus.endAt);
+    }
     const existing = await api.alarms.getAll();
-    for (const alarm of existing) if (alarm.name.startsWith(ALARM_PREFIX) && !wanted.has(alarm.name)) await api.alarms.clear(alarm.name);
-    for (const [name, when] of wanted) if (!existing.some(alarm => alarm.name === name && alarm.scheduledTime === when)) await api.alarms.create(name, { when });
+    for (const alarm of existing) {
+      if (alarm.name.startsWith(ALARM_PREFIX) && !wanted.has(alarm.name)) {
+        try { await api.alarms.clear(alarm.name); } catch { /* Retry on reconciliation. */ }
+      }
+    }
+    for (const [name, when] of wanted) {
+      if (existing.some(alarm => alarm.name === name && alarm.scheduledTime === when)) continue;
+      try { await api.alarms.create(name, { when }); } catch { /* Other timers must still run. */ }
+    }
+  }
+  async function updateBadge(state) {
+    const count = state.settings.privacyAccepted
+      ? effectiveRules(state.items, state.settings, now()).filter(item => isActiveRule(item, now())).length : 0;
+    await api.action?.setBadgeText({ text: count ? String(count) : "" });
+  }
+  async function refreshEffects(state) {
     if (!state.settings.privacyAccepted) allowedTabs.clear();
+    // An unavailable browser API must not disable navigation protection.
+    await Promise.allSettled([syncAlarms(state), updateBadge(state), enforce(state)]);
   }
   function isAllowed(tabId, url) {
     const allowance = allowedTabs.get(tabId);
@@ -86,9 +110,10 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
     return matchesRule(allowance.site, url);
   }
   async function redirect(state, tabId, target) {
-    if (!state.settings.privacyAccepted || isAllowed(tabId, target)) return;
-    const rule = findMatchingRule(state.items, target, { activeOnly: true, now: now() });
+    if (!state.settings.privacyAccepted) return;
+    const rule = findMatchingRule(effectiveRules(state.items, state.settings, now()), target, { activeOnly: true, now: now() });
     if (!rule) return;
+    if (isAllowed(tabId, target) && !effectiveRules(state.items, state.settings, now()).some(item => item.focused && matchesRule(item, target))) return;
     const params = new URLSearchParams({ ruleId: rule.id, target });
     const destination = api.runtime.getURL(`blocked.html?${params}`);
     if (pendingRedirects.get(tabId) === destination) return;
@@ -97,17 +122,20 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
     catch (error) { pendingRedirects.delete(tabId); throw error; }
   }
   async function enforce(state) {
-    if (!state.settings.privacyAccepted || !state.items.some(item => isActiveRule(item, now()))) return;
+    if (!state.settings.privacyAccepted || !effectiveRules(state.items, state.settings, now()).some(item => isActiveRule(item, now()))) return;
     const tabs = await api.tabs.query({});
     // Revocation can also arrive from a direct Chrome storage change.
     const latest = await read();
-    for (const tab of tabs) if (typeof tab.id === "number" && /^https?:\/\//i.test(tab.url)) await redirect(latest, tab.id, tab.url);
+    for (const tab of tabs) {
+      if (typeof tab.id === "number" && /^https?:\/\//i.test(tab.url)) {
+        await redirect(latest, tab.id, tab.url).catch(() => {}); // A closed tab cannot interrupt the others.
+      }
+    }
   }
   async function reconcile() {
     const state = await read();
     await finishDue(state);
-    await syncAlarms(state);
-    await enforce(state);
+    await refreshEffects(state);
     return state;
   }
   function mutate(command, requestId) {
@@ -121,8 +149,7 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
       // Once committed, a secondary API failure must not report a failed import.
       try {
         await finishDue(state);
-        await syncAlarms(state);
-        await enforce(state);
+        await refreshEffects(state);
       } catch { return read(); }
       return state;
     });
@@ -132,15 +159,22 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
     if (!state.settings.privacyAccepted) throw new Error("privacyRequired");
     const site = state.items.find(item => item.id === siteId);
     if (!site) throw new Error("siteMissing");
-    const stamp = now();
-    state.items = state.items.map(item => item.id === siteId ? { ...item, lastVisitedAt: stamp, endAt: item.mode === "always" ? null : stamp + item.durationMs, updatedAt: stamp } : item);
-    await write(state);
-    await syncAlarms(state);
+    if (effectiveRules(state.items, state.settings, now()).some(item => item.focused && matchesRule(item, site.url))) {
+      throw new Error("focusActive");
+    }
     const tab = await api.tabs.create({ url: "about:blank", active: true });
     if (typeof tab.id !== "number") throw new Error("tabCreateError");
     allowedTabs.set(tab.id, { site, expiresAt: now() + 10_000 });
     try { await api.tabs.update(tab.id, { url: site.url }); }
-    catch (error) { allowedTabs.delete(tab.id); throw error; }
+    catch (error) {
+      allowedTabs.delete(tab.id);
+      try { await api.tabs.remove(tab.id); } catch { /* Already closed. */ }
+      throw error;
+    }
+    const stamp = now();
+    state.items = state.items.map(item => item.id === siteId ? { ...item, lastVisitedAt: stamp, endAt: item.mode === "always" ? null : stamp + item.durationMs, updatedAt: stamp } : item);
+    await write(state);
+    await Promise.allSettled([syncAlarms(state), updateBadge(state)]);
     return state;
   }
   function register() {
@@ -159,7 +193,7 @@ export function createCoordinator(api, { now = () => Date.now() } = {}) {
       if (details.frameId !== 0 || !/^https?:\/\//i.test(details.url)) return;
       const state = await read();
       if (!state.settings.privacyAccepted) return;
-      await finishDue(state);
+      if (await finishDue(state)) await updateBadge(state).catch(() => {});
       await redirect(state, details.tabId, details.url);
     });
     api.webNavigation.onBeforeNavigate.addListener(navigate);

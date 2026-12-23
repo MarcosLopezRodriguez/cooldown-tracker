@@ -35,7 +35,7 @@ La validación del 3 de noviembre de 2026 con ese entorno pasó lint, 51 pruebas
 - `npm run test:browser`: navegador y extensión reales. Comprueba añadir, editar, iniciar/caducar, importar/recuperar, teclado, dos interfaces, cambios internos de URL, alarmas, parada del trabajador y reinicio de Chrome.
 - `output/browser/results.json`: versión del navegador, perfil aislado, escenarios y comprobaciones superadas.
 - `output/browser/step-*.log`: ejecución de cada escenario. En caso de fallo se guardan también `failure-snapshot.txt` y `failure-details.txt`.
-- `artifacts/extension-1.0.0.json`: tamaño y SHA-256 de todos los archivos empaquetados, versión y huella conjunta. Se regenera con `npm run check:extension`.
+- `artifacts/extension-1.1.0.json`: tamaño y SHA-256 de todos los archivos empaquetados, versión y huella conjunta. Se regenera con `npm run check:extension`.
 - `store-assets/screenshots/`: PNG de 1280×800 con composiciones de dos vistas reales de la extensión y datos de demostración. El escenario de navegador regenera los originales en `output/browser`; tras revisarlos visualmente se copian a la carpeta de recursos de tienda.
 
 El validador comprueba que manifiesto y package tienen la misma versión, que existen los recursos declarados y los módulos/entradas referenciados, que los iconos PNG tienen sus dimensiones y que están los ocho catálogos completos de Chrome.
@@ -44,7 +44,8 @@ El validador comprueba que manifiesto y package tienen la misma versión, que ex
 
 - Las reglas de dominio cubren el host y sus subdominios en HTTP/HTTPS y en todos sus puertos. No coinciden con un dominio que solo comparte un sufijo de caracteres, como `notexample.com`.
 - Una regla exacta compara la URL normalizada completa: protocolo, puerto, ruta, query y fragmento. El puerto predeterminado se normaliza; el orden de los parámetros de la query se conserva.
-- Entre reglas activas tiene precedencia una URL exacta; después, el dominio más específico. El bloqueo rápido reconoce primero las reglas activas y reutiliza la regla existente que cubre la pestaña.
+- Entre reglas activas tiene precedencia una URL exacta, seguida del host más específico y de la ruta más larga en ese host. Las excepciones solo afectan a su regla de dominio. El bloqueo rápido reutiliza la regla existente que cubre la pestaña.
+- Las pruebas de Chrome comprueban las subrutas, la edición de grupos y excepciones, el contador del icono, la concentración al recargar y cancelarla, el inicio en grupo y la duración de un bloqueo rápido. Los fallos de apertura y de alarmas se simulan en las pruebas deterministas.
 - No se añaden ni importan ámbitos duplicados silenciosamente. Los duplicados de datos heredados pueden eliminarse y no impiden aceptar la privacidad ni cambiar ajustes.
 - `webNavigation.onBeforeNavigate`, `onHistoryStateUpdated` y `onReferenceFragmentUpdated` comparten el mismo comprobador. Se conservan las aperturas autorizadas y se agrupan redirecciones idénticas que todavía no han terminado. [Referencia oficial de navegación](https://developer.chrome.com/docs/extensions/reference/api/webNavigation).
 - La pantalla bloqueada lee el estado actual, escucha sus cambios y comprueba todas las reglas coincidentes antes de ofrecer el regreso. Un cambio de duración, modo, idioma, eliminación o liberación se refleja sin recargar.

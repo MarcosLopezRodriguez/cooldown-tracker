@@ -46,7 +46,8 @@ El nombre, la descripción y el título del botón de la extensión usan los cat
 
 Al abrir un sitio desde la extensión, esa visita queda permitida y reinicia su cooldown. A partir de ahí:
 
-- `Dominio completo` bloquea ese dominio y sus subdominios.
+- `Dominio completo` bloquea ese dominio y sus subdominios. Puedes permitir rutas y sus subrutas escribiendo una por línea, por ejemplo `/work`. Otra regla independiente puede seguir bloqueándolas.
+- Para bloquear solo una sección, elige la opción de ruta e introduce, por ejemplo, `https://www.youtube.com/shorts`. Abarca sus subrutas en ese mismo host e ignora parámetros y fragmentos.
 - `URL exacta` bloquea únicamente el enlace guardado.
 
 Desde el popup puedes bloquear directamente la pestaña activa. Al añadir un sitio puedes elegir entre `Bloqueo permanente` y `Cooldown temporal`; el modo permanente queda activo hasta que lo desactives manualmente.
@@ -71,7 +72,13 @@ Al editar un sitio con un contador activo, **Aplicar ahora** recalcula el vencim
 
 La web recuerda los avisos ya emitidos por sitio y vencimiento. Este historial local no forma parte de las copias exportadas, para que restaurar una copia o recargar no repita el mismo aviso. Si bloqueas el almacenamiento, la protección solo dura mientras la página permanece abierta; borrar los datos del navegador también borra ese historial.
 
-Los datos exportados contienen `version`, `items`, `settings` y `exportedAt`. La importación admite archivos de hasta 2 MB y rechaza formatos creados por una versión más reciente de la aplicación.
+### Bloqueos rápidos y concentración en la extensión 1.1.0
+
+- Desde la pestaña activa puedes bloquear durante 5, 15, 30 o 60 minutos. El icono indica cuántas reglas están activas, aunque varias afecten a una misma pestaña.
+- Al editar un sitio, escribe un nombre en «Grupo». Asigna ese nombre a otros sitios para iniciar juntos sus temporizadores. Cada sitio conserva su duración y los temporizadores en marcha siguen su curso.
+- Para bloquear el grupo durante 25, 50 o 90 minutos, selecciona una duración en «Concentración». Hay una sesión a la vez y se aplica a los miembros actuales del grupo. Al finalizarla se mantienen los bloqueos permanentes y los temporizadores que aún no hayan vencido.
+
+Los datos exportados contienen `version`, `items`, `settings` y `exportedAt`. El formato 4 conserva grupos y excepciones. La sesión de concentración y la aceptación de privacidad se quedan en el dispositivo. Se admiten copias de las versiones 1 a 4 de hasta 2 MB.
 
 Exporta una copia antes de sustituir datos. La importación valida todo el archivo, rechaza filas y ámbitos duplicados y muestra una vista previa antes de confirmar. Puedes cancelar sin cambios. La aceptación de privacidad pertenece a cada instalación y no se transfiere en una copia. Ante un fallo de almacenamiento se puede exportar lo que aparece en pantalla y reintentar; una lectura fallida protege los originales.
 

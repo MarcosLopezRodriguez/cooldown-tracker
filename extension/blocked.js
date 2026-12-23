@@ -1,6 +1,6 @@
 import { createTranslator, resolveLocale } from "./i18n.js";
 import { LS_KEY, LS_SETTINGS_KEY } from "./lib/constants.js";
-import { findMatchingRule } from "./lib/rules.js";
+import { effectiveRules, findMatchingRule } from "./lib/rules.js";
 import { normalizeUrl } from "./lib/utils.js";
 
 const target = normalizeUrl(new URLSearchParams(location.search).get("target"));
@@ -22,7 +22,7 @@ function render() {
     text("back-button", t("back"));
     return;
   }
-  const rule = current.settings.privacyAccepted ? findMatchingRule(current.items, target, { activeOnly: true }) : null;
+  const rule = current.settings.privacyAccepted ? findMatchingRule(effectiveRules(current.items, current.settings), target, { activeOnly: true }) : null;
   if (!rule) {
     text("eyebrow", t("available"));
     text("title", t("cooldownFinished"));
@@ -57,7 +57,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 elements["back-button"].addEventListener("click", async () => {
   await refresh();
-  const blocked = current?.settings.privacyAccepted && findMatchingRule(current.items, target, { activeOnly: true });
+  const blocked = current?.settings.privacyAccepted && findMatchingRule(effectiveRules(current.items, current.settings), target, { activeOnly: true });
   if (target && current && !blocked) location.replace(target);
   else history.back();
 });
