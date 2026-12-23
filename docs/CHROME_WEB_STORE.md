@@ -12,14 +12,15 @@ Bloquea sitios por tiempo o de forma permanente y recupera el control de tus vis
 
 Cooldown Tracker te ayuda a espaciar visitas repetitivas y bloquear distracciones sin perder tu lista de sitios.
 
-Configura cada web con un bloqueo permanente o un cooldown temporal. La extensión detecta las coincidencias por dominio completo o URL exacta, muestra cuánto falta para volver y puede avisarte cuando termina la espera.
+Configura cada web con un bloqueo permanente o un cooldown temporal. La extensión detecta las coincidencias por dominio, ruta o URL exacta, muestra cuánto falta para volver y puede avisarte cuando termina la espera.
 
 Funciones principales:
 
 - Bloqueo permanente hasta que decidas desactivarlo.
 - Cooldowns independientes para cada sitio.
-- Reglas por dominio completo o URL exacta.
-- Bloqueo rápido de la pestaña activa.
+- Reglas por dominio, ruta o URL exacta, con excepciones por ruta en los dominios.
+- Bloqueo rápido de la pestaña activa durante 5, 15, 30 o 60 minutos.
+- Grupos de sitios y sesiones de concentración de 25, 50 o 90 minutos.
 - Avisos cuando una web vuelve a estar disponible.
 - Importación y exportación local de la configuración.
 - Datos guardados únicamente en tu navegador.
@@ -67,7 +68,7 @@ Es necesario para comparar dominios y URLs visitadas con la lista local de bloqu
 - Datos tratados: actividad web limitada a URLs y dominios, y contenido proporcionado por el usuario en su lista.
 - Tratamiento: exclusivamente local para prestar la función de bloqueo.
 
-## Recursos gráficos
+## Recursos gráficos de Ocaso
 
 - Icono de tienda: `extension/icons/icon128.png` (marca de 96×96 con 16 px de margen transparente); variantes para el navegador: `icon16.png`, `icon32.png` y `icon48.png`.
 - Fuente vectorial del icono: `store-assets/brand-source.svg`; el favicon y la marca de la interfaz usan el mismo símbolo y paleta.

@@ -8,9 +8,7 @@ export default function EmptyState({ onAdd, extensionMode = false }) {
         extensionMode ? "mt-3 py-8" : "mt-12 py-14"
       }`}
     >
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-        <HourglassIcon />
-      </div>
+      <img className="mx-auto h-12 w-12" src="./favicon.svg" alt="" />
       <h2 className={`${extensionMode ? "mt-4 text-lg" : "mt-6 text-2xl"} font-semibold text-slate-950`}>
         {t("noSites")}
       </h2>
@@ -25,13 +23,5 @@ export default function EmptyState({ onAdd, extensionMode = false }) {
         {t("addFirstSite")}
       </button>
     </div>
-  );
-}
-
-function HourglassIcon() {
-  return (
-    <svg className="h-8 w-8" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M6 2a1 1 0 000 2v1a4 4 0 001.43 3.07L9.59 10l-2.16 1.93A4 4 0 006 15v1a1 1 0 102 0v-1a2 2 0 01.72-1.53L11.08 11l-2.36-2.47A2 2 0 018 7V4a1 1 0 10-2 0V4h8v1a2 2 0 01-.72 1.53L10.92 9l2.36 2.47A2 2 0 0114 13v3a1 1 0 102 0v-3a4 4 0 00-1.43-3.07L12.41 8l2.16-1.93A4 4 0 0016 3V2a1 1 0 10-2 0H6z" />
-    </svg>
   );
 }

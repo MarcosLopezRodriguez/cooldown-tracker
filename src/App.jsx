@@ -558,9 +558,7 @@ export default function CooldownApp() {
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-xs">
-              <BrandMark />
-            </div>
+            <img className="brand-mark h-10 w-10 shrink-0 rounded-lg" src="./favicon.svg" alt="" />
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg font-semibold text-slate-950">Cooldown Tracker</h1>
               <p className="truncate text-xs text-slate-500">{t("appTagline")}</p>
@@ -994,24 +992,6 @@ function ShieldIcon() {
         d="M10 2.25c.24 0 .48.052.7.156l5 2.36A1.25 1.25 0 0116.42 5.9v3.54c0 3.44-2.06 6.55-5.23 7.89l-.7.296a1.25 1.25 0 01-.98 0l-.7-.296C5.64 15.99 3.58 12.88 3.58 9.44V5.9c0-.484.28-.924.72-1.133l5-2.36c.22-.104.46-.156.7-.156zm3.03 6.72a.75.75 0 00-1.06-1.06L9.25 10.63 8.03 9.41a.75.75 0 00-1.06 1.06l1.75 1.75c.293.293.767.293 1.06 0l3.25-3.25z"
         clipRule="evenodd"
       />
-    </svg>
-  );
-}
-
-function BrandMark() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="brand-tile" x1="5" y1="4" x2="35" y2="36" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#19233A" />
-          <stop offset="1" stopColor="#101827" />
-        </linearGradient>
-      </defs>
-      <rect x="5" y="5" width="30" height="30" rx="8.125" fill="url(#brand-tile)" />
-      <path d="M10.7813 10.1563H29.2188C29.2188 14.6875 25.8594 17.3438 21.7188 20C25.8594 22.6563 29.2188 25.3125 29.2188 29.8438H10.7813C10.7813 25.3125 14.1406 22.6563 18.2813 20C14.1406 17.3438 10.7813 14.6875 10.7813 10.1563Z" stroke="#F8FAFC" strokeWidth="2.34375" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13.0469 12.5H26.9531C26.25 15 23.4375 17.1094 20 19.375C16.5625 17.1094 13.75 15 13.0469 12.5Z" fill="#5EEAD4" />
-      <path d="M20 20.625C23.4375 22.8906 26.25 25 26.9531 27.5H13.0469C13.75 25 16.5625 22.8906 20 20.625Z" fill="#5EEAD4" />
-      <path d="M20 19.2188C19.4531 19.8438 19.5313 20.2344 20 20.625C20.4688 20.2344 20.5469 19.8438 20 19.2188Z" fill="#F16468" />
     </svg>
   );
 }

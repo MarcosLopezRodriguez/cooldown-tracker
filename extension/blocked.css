@@ -23,17 +23,12 @@ main {
 }
 
 .mark {
+  display: block;
   width: 48px;
   height: 48px;
   overflow: hidden;
   border-radius: 11px;
   box-shadow: 0 10px 25px rgb(15 23 42 / 20%);
-}
-
-.mark svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .eyebrow {
